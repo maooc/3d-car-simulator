@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D汽车驾驶模拟</title>
+  <link rel="stylesheet" href="/src/main.css">
+</head>
+<body>
+  <div id="game-ui">
+    <div id="dashboard">
+      <div class="gauge">
+        <div class="gauge-label">速度</div>
+        <div class="gauge-value"><span id="speed">0</span> km/h</div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-label">转速</div>
+        <div class="gauge-value"><span id="rpm">800</span> RPM</div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-label">档位</div>
+        <div class="gauge-value"><span id="gear">N</span></div>
+      </div>
+    </div>
+    <div id="controls-hint">
+      <p><strong>W/S:</strong> 加速/减速</p>
+      <p><strong>A/D:</strong> 左/右转向</p>
+      <p><strong>SPACE:</strong> 手刹</p>
+      <p><strong>E:</strong> 引擎开关</p>
+      <p><strong>R:</strong> 复位车辆</p>
+    </div>
+    <div id="minimap">
+      <canvas id="minimap-canvas" width="150" height="150"></canvas>
+    </div>
+  </div>
+  <div id="container"></div>
+  <div id="speedometer-needle"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
