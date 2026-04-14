@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createCar, updateCarWheels } from './car.js';
 import { createRoad, createBuildings, createTrees, createTrafficSigns } from './environment.js';
-import { updatePhysics, applyBrake, applySteering } from './physics.js';
+import { applyBrake, applySteering } from './physics.js';
 
 let scene, camera, renderer, controls;
 let car;
@@ -26,7 +26,14 @@ let steeringReturnSpeed = 5;
 
 let currentGear = 0;
 let rpm = 800;
+let handbrakeActive = false;
+let handbrakeDriftAngle = 0;
 const gears = [0, 1, 2, 3, 4, 5, 6];
+const gearRatios = [0, 3.5, 2.5, 1.8, 1.3, 1.0, 0.8];
+const shiftUpRPM = 6500;
+const shiftDownRPM = 2000;
+const idleRPM = 800;
+const maxRPM = 7000;
 
 function init() {
   const container = document.getElementById('container');
@@ -110,6 +117,9 @@ function resetCar() {
   speed = 0;
   steeringAngle = 0;
   rpm = 800;
+  handbrakeActive = false;
+  handbrakeDriftAngle = 0;
+  currentGear = 0;
   updateDashboard();
 }
 
@@ -148,12 +158,24 @@ function updateCar(deltaTime) {
   }
 
   if (keys['Space']) {
-    speed *= 0.95;
+    handbrakeActive = true;
+    speed *= 0.85;
+    if (Math.abs(speed) > 30 && Math.abs(steeringAngle) > 0.05) {
+      handbrakeDriftAngle += steeringAngle * deltaTime * 3;
+      handbrakeDriftAngle = Math.max(-Math.PI / 4, Math.min(Math.PI / 4, handbrakeDriftAngle));
+    }
     if (Math.abs(speed) < 0.5) speed = 0;
+  } else {
+    handbrakeActive = false;
+    handbrakeDriftAngle *= 0.9;
   }
 
-  applySteering(car, steeringAngle, speed, deltaTime);
-  updatePhysics(car, speed, deltaTime);
+  if (Math.abs(handbrakeDriftAngle) > 0.01) {
+    car.rotation.y += handbrakeDriftAngle * deltaTime * 0.5;
+  }
+
+  applySteering(car, steeringAngle, speed, deltaTime, handbrakeActive);
+  moveCar(car, speed, deltaTime);
   updateCarWheels(car, speed);
   updateGear();
   updateRPM();
@@ -164,31 +186,51 @@ function updateCar(deltaTime) {
 function updateGear() {
   const absSpeed = Math.abs(speed);
 
-  if (absSpeed < 5) {
+  if (absSpeed < 1) {
     currentGear = 0;
-  } else if (absSpeed < 20) {
+    return;
+  }
+
+  if (currentGear === 0 && absSpeed >= 1) {
     currentGear = 1;
-  } else if (absSpeed < 40) {
-    currentGear = 2;
-  } else if (absSpeed < 70) {
-    currentGear = 3;
-  } else if (absSpeed < 100) {
-    currentGear = 4;
-  } else if (absSpeed < 150) {
-    currentGear = 5;
-  } else {
-    currentGear = 6;
+    return;
+  }
+
+  if (rpm >= shiftUpRPM && currentGear < 6) {
+    currentGear++;
+  } else if (rpm <= shiftDownRPM && currentGear > 1) {
+    const nextGearRatio = gearRatios[currentGear - 1];
+    const nextGearRPM = idleRPM + absSpeed * nextGearRatio * 30;
+    if (nextGearRPM < maxRPM) {
+      currentGear--;
+    }
   }
 }
 
 function updateRPM() {
-  const targetRPM = 800 + currentGear * 800 + Math.abs(speed) * 20;
-  rpm += (targetRPM - rpm) * 0.1;
-  if (rpm > 7000) rpm = 7000;
-  if (rpm < 800) rpm = 800;
+  const absSpeed = Math.abs(speed);
+
+  if (currentGear === 0) {
+    rpm = idleRPM;
+    return;
+  }
+
+  const gearRatio = gearRatios[currentGear];
+  const baseRPM = idleRPM + absSpeed * gearRatio * 30;
+
+  let targetRPM = baseRPM;
+
+  if (keys['KeyW'] && engineOn) {
+    targetRPM += 500;
+  }
+
+  targetRPM = Math.max(idleRPM, Math.min(maxRPM, targetRPM));
+
+  rpm += (targetRPM - rpm) * 0.15;
+  rpm = Math.max(idleRPM, Math.min(maxRPM, rpm));
 }
 
-function updatePhysics(car, speed, deltaTime) {
+function moveCar(car, speed, deltaTime) {
   const forward = new THREE.Vector3(0, 0, 1);
   forward.applyQuaternion(car.quaternion);
 

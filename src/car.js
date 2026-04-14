@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 export function createCar() {
   const carGroup = new THREE.Group();
 
