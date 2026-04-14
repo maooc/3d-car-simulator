@@ -6,10 +6,17 @@ export function applyBrake(car, brakeForce) {
   console.log('Brake applied');
 }
 
-export function applySteering(car, angle, speed, deltaTime) {
+export function applySteering(car, angle, speed, deltaTime, handbrakeActive = false) {
   if (Math.abs(speed) > 0.1) {
-    const steerFactor = Math.min(Math.abs(speed) / 50, 1);
-    const turnRate = angle * steerFactor * deltaTime * 2;
+    const absSpeed = Math.abs(speed);
+    const baseSteerFactor = 1.5 / (1 + absSpeed / 30);
+    const steerFactor = Math.min(baseSteerFactor, 1.5);
+
+    let turnRate = angle * steerFactor * deltaTime * 2;
+
+    if (handbrakeActive && absSpeed > 20) {
+      turnRate *= 2.5;
+    }
 
     if (speed > 0) {
       car.rotation.y -= turnRate;
