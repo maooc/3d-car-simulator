@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 export function createRoad(scene) {
   const roadGroup = new THREE.Group();
 
