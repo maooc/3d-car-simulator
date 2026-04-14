@@ -8,13 +8,14 @@ export function applyBrake(car, brakeForce) {
 
 export function applySteering(car, angle, speed, deltaTime) {
   if (Math.abs(speed) > 0.1) {
-    const steerFactor = Math.min(Math.abs(speed) / 50, 1);
-    const turnRate = angle * steerFactor * deltaTime * 2;
+    const absSpeed = Math.abs(speed);
+    const speedCompensation = 15 / (absSpeed + 15);
+    const turnRate = angle * speedCompensation * deltaTime * 1.5;
 
     if (speed > 0) {
       car.rotation.y -= turnRate;
     } else {
-      car.rotation.y += turnRate;
+      car.rotation.y += turnRate * 0.7;
     }
   }
 }

@@ -131,24 +131,30 @@ function updateCar(deltaTime) {
     if (Math.abs(speed) < 0.5) speed = 0;
   }
 
+  const absSpeed = Math.abs(speed);
+  const speedFactor = Math.max(0.2, 1 - absSpeed / 150);
+  const effectiveMaxSteering = maxSteeringAngle * speedFactor;
+
   if (keys['KeyA']) {
-    steeringAngle += steeringSpeed * deltaTime;
-    if (steeringAngle > maxSteeringAngle) steeringAngle = maxSteeringAngle;
+    steeringAngle += steeringSpeed * deltaTime * Math.sqrt(speedFactor + 0.3);
+    if (steeringAngle > effectiveMaxSteering) steeringAngle = effectiveMaxSteering;
   } else if (keys['KeyD']) {
-    steeringAngle -= steeringSpeed * deltaTime;
-    if (steeringAngle < -maxSteeringAngle) steeringAngle = -maxSteeringAngle;
+    steeringAngle -= steeringSpeed * deltaTime * Math.sqrt(speedFactor + 0.3);
+    if (steeringAngle < -effectiveMaxSteering) steeringAngle = -effectiveMaxSteering;
   } else {
+    const returnFactor = 0.5 + speedFactor * 0.5;
     if (steeringAngle > 0) {
-      steeringAngle -= steeringReturnSpeed * deltaTime;
+      steeringAngle -= steeringReturnSpeed * deltaTime * returnFactor;
       if (steeringAngle < 0) steeringAngle = 0;
     } else if (steeringAngle < 0) {
-      steeringAngle += steeringReturnSpeed * deltaTime;
+      steeringAngle += steeringReturnSpeed * deltaTime * returnFactor;
       if (steeringAngle > 0) steeringAngle = 0;
     }
   }
 
   if (keys['Space']) {
-    speed *= 0.95;
+    const handbrakeForce = absSpeed > 50 ? 0.75 : 0.85;
+    speed *= handbrakeForce;
     if (Math.abs(speed) < 0.5) speed = 0;
   }
 
@@ -161,29 +167,62 @@ function updateCar(deltaTime) {
   checkCollisions();
 }
 
+const gearRatios = {
+  1: 3.5,
+  2: 2.2,
+  3: 1.5,
+  4: 1.1,
+  5: 0.85,
+  6: 0.7
+};
+
+const shiftPoints = {
+  up: [25, 45, 75, 105, 140, 180],
+  down: [15, 35, 60, 85, 120, 160]
+};
+
 function updateGear() {
   const absSpeed = Math.abs(speed);
+  const throttleApplied = keys['KeyW'];
 
-  if (absSpeed < 5) {
+  if (absSpeed < 3) {
     currentGear = 0;
-  } else if (absSpeed < 20) {
+    return;
+  }
+
+  if (currentGear === 0) {
     currentGear = 1;
-  } else if (absSpeed < 40) {
-    currentGear = 2;
-  } else if (absSpeed < 70) {
-    currentGear = 3;
-  } else if (absSpeed < 100) {
-    currentGear = 4;
-  } else if (absSpeed < 150) {
-    currentGear = 5;
-  } else {
-    currentGear = 6;
+    return;
+  }
+
+  if (throttleApplied && rpm > 5500) {
+    if (currentGear < 6 && absSpeed > shiftPoints.up[currentGear - 1]) {
+      currentGear++;
+    }
+  } else if (rpm < 2000) {
+    if (currentGear > 1 && absSpeed < shiftPoints.down[currentGear - 2]) {
+      currentGear--;
+    }
   }
 }
 
 function updateRPM() {
-  const targetRPM = 800 + currentGear * 800 + Math.abs(speed) * 20;
-  rpm += (targetRPM - rpm) * 0.1;
+  const absSpeed = Math.abs(speed);
+  let targetRPM;
+
+  if (currentGear === 0 || absSpeed < 1) {
+    targetRPM = keys['KeyW'] ? 1200 : 800;
+  } else {
+    const ratio = gearRatios[currentGear] || gearRatios[1];
+    targetRPM = 800 + (absSpeed * ratio * 50);
+  }
+
+  if (keys['KeyW'] && rpm < targetRPM) {
+    rpm += (targetRPM - rpm) * 0.15;
+  } else {
+    rpm += (targetRPM - rpm) * 0.08;
+  }
+
   if (rpm > 7000) rpm = 7000;
   if (rpm < 800) rpm = 800;
 }
