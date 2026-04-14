@@ -27,6 +27,10 @@ let steeringReturnSpeed = 5;
 let currentGear = 0;
 let rpm = 800;
 const gears = [0, 1, 2, 3, 4, 5, 6];
+const gearRatios = [0, 3.5, 2.5, 1.8, 1.3, 1.0, 0.8];
+const shiftUpRPM = 6500;
+const shiftDownRPM = 1800;
+let isAccelerating = false;
 
 function init() {
   const container = document.getElementById('container');
@@ -120,9 +124,11 @@ function updateCar(deltaTime) {
     return;
   }
 
+  isAccelerating = false;
   if (keys['KeyW']) {
     speed += acceleration * deltaTime;
     if (speed > maxSpeed) speed = maxSpeed;
+    isAccelerating = true;
   } else if (keys['KeyS']) {
     speed -= deceleration * deltaTime;
     if (speed < -maxSpeed / 3) speed = -maxSpeed / 3;
@@ -148,12 +154,26 @@ function updateCar(deltaTime) {
   }
 
   if (keys['Space']) {
-    speed *= 0.95;
-    if (Math.abs(speed) < 0.5) speed = 0;
+    const absSpeed = Math.abs(speed);
+    let handbrakeFactor;
+    if (absSpeed > 120) {
+      handbrakeFactor = 0.75;
+    } else if (absSpeed > 80) {
+      handbrakeFactor = 0.78;
+    } else if (absSpeed > 50) {
+      handbrakeFactor = 0.82;
+    } else if (absSpeed > 20) {
+      handbrakeFactor = 0.88;
+    } else {
+      handbrakeFactor = 0.95;
+    }
+    speed *= handbrakeFactor;
+    if (absSpeed < 2) speed = 0;
   }
 
   applySteering(car, steeringAngle, speed, deltaTime);
   updatePhysics(car, speed, deltaTime);
+  updateCarPosition(car, speed, deltaTime);
   updateCarWheels(car, speed);
   updateGear();
   updateRPM();
@@ -163,32 +183,55 @@ function updateCar(deltaTime) {
 
 function updateGear() {
   const absSpeed = Math.abs(speed);
-
-  if (absSpeed < 5) {
+  
+  if (absSpeed < 1) {
     currentGear = 0;
-  } else if (absSpeed < 20) {
+    return;
+  }
+  
+  if (currentGear === 0 && absSpeed >= 1) {
     currentGear = 1;
-  } else if (absSpeed < 40) {
-    currentGear = 2;
-  } else if (absSpeed < 70) {
-    currentGear = 3;
-  } else if (absSpeed < 100) {
-    currentGear = 4;
-  } else if (absSpeed < 150) {
-    currentGear = 5;
-  } else {
-    currentGear = 6;
+    return;
+  }
+  
+  if (currentGear > 0) {
+    if (rpm >= shiftUpRPM && currentGear < 6 && isAccelerating) {
+      currentGear++;
+      rpm = Math.max(shiftDownRPM + 500, rpm - 2000);
+    } else if (rpm <= shiftDownRPM && currentGear > 1) {
+      currentGear--;
+      rpm = Math.min(shiftUpRPM - 500, rpm + 1500);
+    }
   }
 }
 
 function updateRPM() {
-  const targetRPM = 800 + currentGear * 800 + Math.abs(speed) * 20;
-  rpm += (targetRPM - rpm) * 0.1;
-  if (rpm > 7000) rpm = 7000;
-  if (rpm < 800) rpm = 800;
+  const idleRPM = 800;
+  const maxRPM = 7000;
+  
+  if (currentGear === 0) {
+    rpm = idleRPM;
+    return;
+  }
+  
+  const gearRatio = gearRatios[currentGear];
+  const wheelSpeed = Math.abs(speed) * 0.1;
+  const engineSpeed = wheelSpeed * gearRatio * 100;
+  
+  let targetRPM = idleRPM + engineSpeed;
+  
+  if (isAccelerating) {
+    targetRPM += 500;
+  } else if (Math.abs(speed) < 1) {
+    targetRPM = idleRPM;
+  }
+  
+  targetRPM = Math.min(maxRPM, Math.max(idleRPM, targetRPM));
+  
+  rpm += (targetRPM - rpm) * 0.15;
 }
 
-function updatePhysics(car, speed, deltaTime) {
+function updateCarPosition(car, speed, deltaTime) {
   const forward = new THREE.Vector3(0, 0, 1);
   forward.applyQuaternion(car.quaternion);
 
